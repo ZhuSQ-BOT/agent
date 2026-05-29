@@ -1,28 +1,47 @@
 """
-墨韵 - 小说创作智能体
-支持多角色创作与故事发展的专业小说创作助手
+墨韵 - 小说创作智能体（增强版）
+支持多角色创作、故事发展、命理学推算、用户偏好学习
 """
 import os
 import json
-from typing import Annotated, Dict, Any, Optional, List, Sequence
+from typing import Annotated, Dict, Any, Optional, List
 from langchain.agents import create_agent
 from langchain_openai import ChatOpenAI
 from langgraph.graph import MessagesState
 from langgraph.graph.message import add_messages
-from langchain_core.messages import AnyMessage, BaseMessage
+from langchain_core.messages import AnyMessage
 from coze_coding_utils.runtime_ctx.context import default_headers
 
 from storage.memory.memory_saver import get_memory_saver
+
+# 导入所有工具
 from tools.character_tool import save_character, load_character, list_characters, delete_character
 from tools.relationship_tool import save_relationships, load_relationships, add_relationship, get_character_relationships
 from tools.outline_tool import generate_outline, load_outline, update_outline, list_outlines
 from tools.consistency_tool import validate_consistency, track_foreshadowing, save_chapter, get_story_progress
 from tools.destiny_tool import analyze_destiny, analyze_character_compatibility, generate_character_psychology_report
+from tools.memory_tool import (
+    save_user_preference, save_learning_interaction, load_user_preferences,
+    get_preference_insights, update_style_profile, infer_preferences_from_context,
+    get_recent_interactions, clear_preferences
+)
+from tools.mingli_tool import (
+    lunar_bazi_analysis, discuss_mingli_discussion, generate_character_from_bazi,
+    analyze_lunar_date, calculate_compatibility
+)
+from tools.npc_tool import (
+    generate_npc, save_npc, list_npcs, load_npc, delete_npc, generate_batch_npcs
+)
+from tools.timeline_tool import (
+    init_timeline, update_timeline_progress, add_character_appearance,
+    add_timeline_event, get_timeline_summary, get_character_appearance_time,
+    suggest_new_character_timing, reset_timeline
+)
 
 LLM_CONFIG = "config/agent_llm_config.json"
 
-# 默认保留最近 30 轮对话 (60 条消息)，确保多轮创作上下文
-MAX_MESSAGES = 60
+# 默认保留最近 40 轮对话 (80 条消息)，支持长程创作
+MAX_MESSAGES = 80
 
 def _windowed_messages(old: List[AnyMessage], new: List[AnyMessage]) -> List[AnyMessage]:
     """滑动窗口: 只保留最近 MAX_MESSAGES 条消息"""
@@ -31,24 +50,22 @@ def _windowed_messages(old: List[AnyMessage], new: List[AnyMessage]) -> List[Any
 
 class AgentState(MessagesState):
     """Agent状态，包含滑动窗口消息管理"""
-    # 使用 Annotated 包装 messages 字段来实现滑动窗口
     messages: Annotated[List[AnyMessage], _windowed_messages]
-    
-    # 额外字段
     current_characters: List[Dict[str, Any]]
     current_outline_id: Optional[str]
     workflow_stage: str
+    learned_preferences: Dict[str, Any]
 
 def build_agent(ctx=None):
     """
-    构建小说创作智能体
+    构建增强版小说创作智能体
     
-    返回配置好的Agent实例，具备：
-    - 角色信息管理能力
-    - 命运分析与性格分析能力
-    - 大纲生成能力
-    - 关系网络构建能力
-    - 故事一致性验证能力
+    新增能力：
+    - 命理学推算（农历日期）
+    - 用户偏好学习与记忆
+    - 中途添加角色（支持时间线管理）
+    - NPC自动生成
+    - 命理学知识探讨
     """
     workspace_path = os.getenv("COZE_WORKSPACE_PATH", "/workspace/projects")
     config_path = os.path.join(workspace_path, LLM_CONFIG)
@@ -76,30 +93,29 @@ def build_agent(ctx=None):
 
     # 收集所有工具
     tools = [
-        # 角色管理工具
-        save_character,
-        load_character,
-        list_characters,
-        delete_character,
-        # 关系管理工具
-        save_relationships,
-        load_relationships,
-        add_relationship,
-        get_character_relationships,
-        # 大纲生成工具
-        generate_outline,
-        load_outline,
-        update_outline,
-        list_outlines,
-        # 一致性验证工具
-        validate_consistency,
-        track_foreshadowing,
-        save_chapter,
-        get_story_progress,
-        # 命运分析工具
-        analyze_destiny,
-        analyze_character_compatibility,
-        generate_character_psychology_report
+        # 角色管理
+        save_character, load_character, list_characters, delete_character,
+        # 关系管理
+        save_relationships, load_relationships, add_relationship, get_character_relationships,
+        # 大纲生成
+        generate_outline, load_outline, update_outline, list_outlines,
+        # 一致性验证
+        validate_consistency, track_foreshadowing, save_chapter, get_story_progress,
+        # 命运分析
+        analyze_destiny, analyze_character_compatibility, generate_character_psychology_report,
+        # 用户偏好学习
+        save_user_preference, save_learning_interaction, load_user_preferences,
+        get_preference_insights, update_style_profile, infer_preferences_from_context,
+        get_recent_interactions, clear_preferences,
+        # 命理学推算（增强）
+        lunar_bazi_analysis, discuss_mingli_discussion, generate_character_from_bazi,
+        analyze_lunar_date, calculate_compatibility,
+        # NPC生成
+        generate_npc, save_npc, list_npcs, load_npc, delete_npc, generate_batch_npcs,
+        # 时间线管理
+        init_timeline, update_timeline_progress, add_character_appearance,
+        add_timeline_event, get_timeline_summary, get_character_appearance_time,
+        suggest_new_character_timing, reset_timeline
     ]
 
     return create_agent(
@@ -110,7 +126,6 @@ def build_agent(ctx=None):
         state_schema=AgentState,
     )
 
-# 便捷函数：快速构建Agent
 def create_novel_agent(ctx=None):
-    """创建小说创作智能体的便捷入口"""
+    """创建增强版小说创作智能体"""
     return build_agent(ctx)
