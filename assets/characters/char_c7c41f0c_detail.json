@@ -1,0 +1,19 @@
+{
+  "name": "测试角色",
+  "basic_info": {
+    "birth_date": "2000年1月1日子时",
+    "gender": "男",
+    "appearance": "测试外貌"
+  },
+  "personality": {
+    "mbti": "INTJ",
+    "custom": "测试性格"
+  },
+  "destiny": {
+    "fortune": "测试命运"
+  },
+  "summary": "这是一个测试角色",
+  "id": "char_c7c41f0c",
+  "created_at": "2026-05-29T10:40:59.719005",
+  "updated_at": "2026-05-29T10:40:59.719028"
+}
